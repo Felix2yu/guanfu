@@ -304,8 +304,10 @@
             <button
               type="button"
               class="h-9 rounded-[9px] border border-line bg-surface px-2.5 fs-125 text-ink-2 transition-colors hover:border-line-strong hover:text-ink"
-              onclick={() => goto(todayStr())}>今天</button
+              onclick={() => goto(todayStr())}
             >
+              今天
+            </button>
           {/if}
         </div>
       </div>
@@ -342,8 +344,10 @@
         <button
           type="button"
           class={typeChipCls(typeFilter === '')}
-          onclick={() => (typeFilter = '')}>全部</button
+          onclick={() => (typeFilter = '')}
         >
+          全部
+        </button>
         {#each activeTypes as t (t)}
           <button
             type="button"
@@ -383,9 +387,9 @@
         </div>
 
         <span class="md:hidden">
-          {enabledSources.length} 个源{#if sourceErrors > 0}<span class="text-neg"
-              >· {sourceErrors} 个异常</span
-            >{/if}
+          {enabledSources.length} 个源{#if sourceErrors > 0}<span class="text-neg">
+              · {sourceErrors} 个异常
+            </span>{/if}
         </span>
 
         <div class="ml-auto flex shrink-0 items-center gap-2">
@@ -450,9 +454,9 @@
       {/if}
       {#if !tlLoading && tlGroups.length === 0}
         <div class="py-16 text-center fs-125 text-ink-3">
-          这段时间没有数据。{#if range.min}<span class="mt-1 block"
-              >数据范围 {range.min} ~ {range.max}</span
-            >{/if}
+          这段时间没有数据。{#if range.min}<span class="mt-1 block">
+              数据范围 {range.min} ~ {range.max}
+            </span>{/if}
         </div>
       {:else}
         <div class="space-y-5">

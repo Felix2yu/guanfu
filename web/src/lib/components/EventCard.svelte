@@ -175,9 +175,9 @@
       {/if}
       {#if rating > 0}
         <span class="shrink-0 fs-11 tracking-tight text-ink-2" aria-label="评分 {rating} 星">
-          {'★'.repeat(Math.min(rating, 5))}{#if rating < 5}<span class="text-line-strong"
-              >{'★'.repeat(5 - rating)}</span
-            >{/if}
+          {'★'.repeat(Math.min(rating, 5))}{#if rating < 5}<span class="text-line-strong">
+              {'★'.repeat(5 - rating)}
+            </span>{/if}
         </span>
       {/if}
       {#if event.location_name}
@@ -208,9 +208,9 @@
       <div class="mt-1 flex flex-wrap gap-1">
         {#each habitChips as chip (chip.name)}
           <span class="rounded bg-chip px-1.5 py-0.5 fs-10 text-ink-2">
-            {chip.name}{#if chip.count > 1}<span class="ml-0.5 text-ink-3 tabular-nums"
-                >×{chip.count}</span
-              >{/if}
+            {chip.name}{#if chip.count > 1}<span class="ml-0.5 text-ink-3 tabular-nums">
+                ×{chip.count}
+              </span>{/if}
           </span>
         {/each}
       </div>
@@ -233,9 +233,9 @@
               onerror={() => (failed[t.i] = true)}
             />
             {#if t.m.kind === 'video'}
-              <span class="absolute right-0.5 bottom-0.5 fs-9 leading-none text-white drop-shadow"
-                >▶</span
-              >
+              <span class="absolute right-0.5 bottom-0.5 fs-9 leading-none text-white drop-shadow">
+                ▶
+              </span>
             {/if}
           </button>
         {/each}
@@ -302,17 +302,23 @@
     <div class="mt-3 flex items-center gap-4 fs-14 text-white">
       <button
         class="rounded-full border border-white/40 px-3 py-1 hover:bg-white/10"
-        onclick={() => stepLightbox(-1)}>←</button
+        onclick={() => stepLightbox(-1)}
       >
+        ←
+      </button>
       <span class="tabular-nums">{lightbox + 1} / {photos.length}</span>
       <button
         class="rounded-full border border-white/40 px-3 py-1 hover:bg-white/10"
-        onclick={() => stepLightbox(1)}>→</button
+        onclick={() => stepLightbox(1)}
       >
+        →
+      </button>
       <button
         class="rounded-full border border-white/40 px-3 py-1 hover:bg-white/10"
-        onclick={closeLightbox}>关闭</button
+        onclick={closeLightbox}
       >
+        关闭
+      </button>
     </div>
   </div>
 {/if}

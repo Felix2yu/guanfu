@@ -313,8 +313,9 @@
         <p class={result.ok ? 'text-pos' : 'text-neg'}>
           {result.ok ? '发送成功' : '发送失败'}
           {#if result.status}
-            <span class="tnum ml-1.5 text-ink-3">HTTP {result.status} · {result.duration_ms}ms</span
-            >
+            <span class="tnum ml-1.5 text-ink-3">
+              HTTP {result.status} · {result.duration_ms}ms
+            </span>
           {/if}
           {#if result.error}<span class="ml-1.5">{result.error}</span>{/if}
         </p>

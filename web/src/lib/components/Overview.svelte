@@ -337,9 +337,9 @@
     <section class="flex flex-col rounded-xl border border-line bg-surface p-4">
       <div class="mb-3 flex flex-wrap items-baseline gap-2">
         <h2 class="fs-14 font-semibold">数据源分布</h2>
-        <span class="fs-11 text-ink-3"
-          >{RANGE_LABELS[mode]} · 共 {fmtCount(data?.total_count ?? 0)} 条</span
-        >
+        <span class="fs-11 text-ink-3">
+          {RANGE_LABELS[mode]} · 共 {fmtCount(data?.total_count ?? 0)} 条
+        </span>
       </div>
 
       {#if donutItems.length === 0}
