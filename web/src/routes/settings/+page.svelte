@@ -318,8 +318,10 @@
             {#each failing as s (s.name)}
               <li>
                 <span class="font-medium text-ink">{sourceLabel(s.name)}</span>：<span
-                  class="text-neg">{s.last_error}</span
+                  class="text-neg"
                 >
+                  {s.last_error}
+                </span>
               </li>
             {/each}
           </ul>
@@ -333,15 +335,16 @@
         </summary>
         <ul class="mt-2 list-disc space-y-1 pl-4">
           <li>
-            在页面保存过的端点，<span class="text-ink">地址 / 认证方式 / 凭据 / 启用 / 间隔</span
-            >全部以页面为准；页面里留空就是清空，不会回退到环境变量。
+            在页面保存过的端点，<span class="text-ink">
+              地址 / 认证方式 / 凭据 / 启用 / 间隔
+            </span>全部以页面为准；页面里留空就是清空，不会回退到环境变量。
           </li>
           <li>没保存过的端点完全读环境变量，改 env 重启即生效。</li>
           <li>「恢复环境变量」= 删除该端点的页面配置。</li>
           <li>
-            保存后立即生效：该源的适配器按新配置重建并重新调度，<span class="text-ink"
-              >不需要重启进程</span
-            >。
+            保存后立即生效：该源的适配器按新配置重建并重新调度，<span class="text-ink">
+              不需要重启进程
+            </span>。
           </li>
           <li>
             页面写入的凭据以 AES-GCM 密文落库（密钥：{secretSourceLabel}），接口只回末 4

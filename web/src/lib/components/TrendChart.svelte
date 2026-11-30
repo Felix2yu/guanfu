@@ -224,9 +224,9 @@
 
         <!-- X 轴刻度 -->
         {#each xTicks as tick (tick.x + tick.label)}
-          <text x={tick.x} y={H - 4} text-anchor={tick.anchor} class="fs-95" fill="var(--gf-ink-3)"
-            >{tick.label}</text
-          >
+          <text x={tick.x} y={H - 4} text-anchor={tick.anchor} class="fs-95" fill="var(--gf-ink-3)">
+            {tick.label}
+          </text>
         {/each}
       </svg>
     {/if}

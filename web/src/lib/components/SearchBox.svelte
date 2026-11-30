@@ -86,9 +86,9 @@
                 <span class="tnum shrink-0 fs-11 whitespace-nowrap text-ink-3">
                   {ev.local_date.slice(5)}{ev.local_time ? ` ${ev.local_time}` : ''}
                 </span>
-                <span class="min-w-0 flex-1 truncate fs-125 text-ink"
-                  >{ev.title || TYPE_LABEL[ev.event_type] || ev.event_type}</span
-                >
+                <span class="min-w-0 flex-1 truncate fs-125 text-ink">
+                  {ev.title || TYPE_LABEL[ev.event_type] || ev.event_type}
+                </span>
                 <span class="shrink-0 fs-11 text-ink-3">{sourceLabel(ev.source)}</span>
               </button>
             </li>
