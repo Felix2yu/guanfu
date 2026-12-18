@@ -6,6 +6,8 @@
   import { onMount } from 'svelte';
   import { disposeUI, initUI } from '#lib/ui.svelte.ts';
   import Shell from '#lib/components/Shell.svelte';
+  import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+  import Toaster from '#lib/components/Toaster.svelte';
 
   let { children } = $props();
 
@@ -18,3 +20,7 @@
 <Shell>
   {@render children()}
 </Shell>
+
+<!-- 全局 Promise 化确认框与轻提示宿主，状态分别在 lib/confirm.svelte.ts、lib/toast.svelte.ts -->
+<ConfirmDialog />
+<Toaster />

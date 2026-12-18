@@ -18,6 +18,8 @@
     type EndpointView,
     type SettingsPayload
   } from '#lib/settings.ts';
+  import { askConfirm } from '#lib/confirm.svelte.ts';
+  import Banner from '#lib/components/Banner.svelte';
   import TopBar from '#lib/components/TopBar.svelte';
   import Segmented from '#lib/components/Segmented.svelte';
   import Switch from '#lib/components/Switch.svelte';
@@ -97,23 +99,33 @@
     refreshSources();
   }
 
-  function closeEditor() {
-    if (editorDirty && !window.confirm('有未保存的修改，收起后将丢失。确定收起？')) return;
+  async function closeEditor() {
+    if (editorDirty) {
+      const ok = await askConfirm({
+        title: '放弃未保存的修改？',
+        description: '有未保存的修改，收起后将丢失。',
+        confirmText: '放弃修改',
+        danger: true
+      });
+      if (!ok) return;
+    }
     editing = null;
     editorDirty = false;
   }
 
-  function toggleEditor(name: string) {
+  async function toggleEditor(name: string) {
     if (editing === name) {
-      closeEditor();
+      await closeEditor();
       return;
     }
-    if (
-      editing &&
-      editorDirty &&
-      !window.confirm('当前编辑有未保存的修改，切换后将丢失。确定切换？')
-    ) {
-      return;
+    if (editing && editorDirty) {
+      const ok = await askConfirm({
+        title: '放弃未保存的修改？',
+        description: '当前编辑有未保存的修改，切换后将丢失。',
+        confirmText: '放弃修改',
+        danger: true
+      });
+      if (!ok) return;
     }
     editing = name;
     editorDirty = false;
@@ -183,7 +195,7 @@
 
 <div class="mx-auto w-full max-w-[1080px] px-4 py-5 md:px-6 lg:px-8">
   {#if error}
-    <div class="mb-4 rounded-lg bg-chip px-3 py-2 fs-125 text-neg" role="alert">{error}</div>
+    <Banner tone="error" class="mb-4">{error}</Banner>
   {/if}
 
   <Section title="外观" meta="存在这台设备的浏览器里，不写进数据库">

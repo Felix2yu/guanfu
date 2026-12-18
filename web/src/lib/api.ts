@@ -1,5 +1,8 @@
 // 观复 API 客户端。与 Go 后端 /api/v1 对应（internal/api/server.go）。
 
+import { ApiError, createHttpClient } from './http-client';
+import type { ResponseContext } from './http-client';
+
 export interface MediaRef {
   id: string;
   kind: string;
@@ -74,27 +77,43 @@ export const AUTH_SHORT_LABELS: Record<AuthKind, string> = {
  * 统一请求封装。错误优先取后端给的 message——设置页保存失败时要显示
  * 「地址必须以 http:// 开头」这种具体原因，而不是 `API 400: {...}`。
  */
-export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const headers: Record<string, string> = { Accept: 'application/json' };
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
-  const resp = await fetch(path, {
+// 观复 envelope 适配：{ code, data, message }，code === 0 才算成功。
+// HTTP 非 2xx 与业务 code !== 0 的错误文案逐字保持历史格式。
+const client = createHttpClient({
+  headers: { Accept: 'application/json' },
+  resolveErrorMessage: ({ status, text, json }) => {
+    const message = (json as { message?: unknown } | null)?.message;
+    if (typeof message === 'string' && message !== '') return message;
+    return `API ${status}: ${text.slice(0, 200)}`;
+  },
+  normalize<T>(ctx: ResponseContext): T {
+    const parsed = (ctx.json ?? null) as { code?: number; data?: T; message?: string } | null;
+    if (!ctx.jsonOk || parsed === null || typeof parsed !== 'object') {
+      throw new ApiError({
+        status: ctx.status,
+        code: 'NON_JSON',
+        message: `API 返回非 JSON: ${ctx.text.slice(0, 200)}`,
+        body: ctx.text
+      });
+    }
+    if (parsed.code !== 0) {
+      throw new ApiError({
+        status: ctx.status,
+        code: parsed.code ?? null,
+        message: parsed.message || `API code=${parsed.code}`,
+        body: parsed
+      });
+    }
+    return parsed.data as T;
+  }
+});
+
+export function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  return client.request<T>(path, {
     method,
-    headers,
+    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body)
   });
-  const text = await resp.text();
-  let parsed: { code?: number; data?: T; message?: string } | null = null;
-  try {
-    parsed = text ? JSON.parse(text) : null;
-  } catch {
-    // 网关错误页等非 JSON 响应：下面按状态码报错。
-  }
-  if (!resp.ok) {
-    throw new Error(parsed?.message || `API ${resp.status}: ${text.slice(0, 200)}`);
-  }
-  if (!parsed) throw new Error(`API 返回非 JSON: ${text.slice(0, 200)}`);
-  if (parsed.code !== 0) throw new Error(parsed.message || `API code=${parsed.code}`);
-  return parsed.data as T;
 }
 
 async function get<T>(path: string): Promise<T> {
