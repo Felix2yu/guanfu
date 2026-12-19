@@ -33,8 +33,8 @@ VOLUME ["/app/data"]
 
 EXPOSE 8788
 
-# 探活走 /api/v1/health：该端点免鉴权，配不配访问口令都能探
+# 探活走 /healthz：该端点免鉴权，配不配访问口令都能探（旧 /api/v1/health 保留为别名）
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-  CMD wget -q -O- http://127.0.0.1:8788/api/v1/health >/dev/null || exit 1
+  CMD wget -q -O- http://127.0.0.1:8788/healthz >/dev/null || exit 1
 
 CMD ["/app/guanfu"]
