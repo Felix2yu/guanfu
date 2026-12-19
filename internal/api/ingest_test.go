@@ -154,7 +154,7 @@ func TestImportUpserts(t *testing.T) {
 			{"source": "ingest", "external_id": "n1", "event_type": "note",
 				"local_date": "2026-10-26", "title": "手写补录"}, // 无 occurred_at → 归日补中午
 			{"source": "no-such-source", "external_id": "x", "local_date": "2026-10-26"}, // 未知源 → 跳过
-			{"source": "huozhi", "local_date": "2026-10-26"},                              // 缺幂等键 → 跳过
+			{"source": "huozhi", "local_date": "2026-10-26"},                             // 缺幂等键 → 跳过
 		},
 	}
 	rec := postJSON(t, srv, "/api/v1/import", "", payload)
@@ -163,8 +163,8 @@ func TestImportUpserts(t *testing.T) {
 	}
 	var resp struct {
 		Data struct {
-			Total   int `json:"total"`
-			Changed int `json:"changed"`
+			Total   int                 `json:"total"`
+			Changed int                 `json:"changed"`
 			Skipped []map[string]string `json:"skipped"`
 		} `json:"data"`
 	}

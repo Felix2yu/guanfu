@@ -471,7 +471,7 @@ func validateBaseURL(raw string) error {
 	}
 	u, err := url.Parse(raw)
 	if err != nil {
-		return fmt.Errorf("地址无法解析: %v", err)
+		return fmt.Errorf("地址无法解析，请检查格式")
 	}
 	if u.Scheme != "http" && u.Scheme != "https" {
 		return fmt.Errorf("地址必须以 http:// 或 https:// 开头")

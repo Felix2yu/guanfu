@@ -32,7 +32,7 @@ func (s *Server) handleIngestEvent(w http.ResponseWriter, r *http.Request) {
 	}
 	var req ingestEventReq
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&req); err != nil {
-		writeErr(w, http.StatusBadRequest, "请求体不是合法 JSON: "+err.Error())
+		writeErr(w, http.StatusBadRequest, "请求体不是合法 JSON")
 		return
 	}
 	ev, err := req.toEvent()

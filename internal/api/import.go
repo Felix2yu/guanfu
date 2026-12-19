@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"log"
 	"net/http"
 	"time"
 
@@ -22,7 +23,7 @@ func (s *Server) handleImport(w http.ResponseWriter, r *http.Request) {
 		Events []*model.Event  `json:"events"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<20)).Decode(&payload); err != nil {
-		writeErr(w, http.StatusBadRequest, "请求体不是合法 JSON: "+err.Error())
+		writeErr(w, http.StatusBadRequest, "请求体不是合法 JSON")
 		return
 	}
 	if payload.Events == nil {
@@ -61,7 +62,8 @@ func (s *Server) handleImport(w http.ResponseWriter, r *http.Request) {
 		}
 		isNew, err := s.store.UpsertEvent(ev)
 		if err != nil {
-			skipped = append(skipped, skipReason(ev, "写入失败: "+err.Error()))
+			log.Printf("[api] import upsert event failed: %v", err)
+			skipped = append(skipped, skipReason(ev, "写入失败，服务器内部错误"))
 			continue
 		}
 		if isNew {

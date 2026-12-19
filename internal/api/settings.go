@@ -50,7 +50,7 @@ func (s *Server) handleSaveEndpoint(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("name")
 	var in settings.Input
 	if err := decodeBody(r, &in); err != nil {
-		writeErr(w, http.StatusBadRequest, "请求体不是合法 JSON: "+err.Error())
+		writeErr(w, http.StatusBadRequest, "请求体不是合法 JSON")
 		return
 	}
 	v, err := s.settings.Save(name, in)
@@ -106,7 +106,7 @@ func (s *Server) handleVerifyEndpoint(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("name")
 	var draft settings.Input
 	if err := decodeBody(r, &draft); err != nil {
-		writeErr(w, http.StatusBadRequest, "请求体不是合法 JSON: "+err.Error())
+		writeErr(w, http.StatusBadRequest, "请求体不是合法 JSON")
 		return
 	}
 	res, err := s.settings.ProbeSource(r.Context(), name, &draft)
@@ -140,7 +140,7 @@ func (s *Server) handleTestNotify(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleSavePolicy(w http.ResponseWriter, r *http.Request) {
 	var p settings.Policy
 	if err := decodeBody(r, &p); err != nil {
-		writeErr(w, http.StatusBadRequest, "请求体不是合法 JSON: "+err.Error())
+		writeErr(w, http.StatusBadRequest, "请求体不是合法 JSON")
 		return
 	}
 	if err := s.settings.SetPolicy(p); err != nil {
