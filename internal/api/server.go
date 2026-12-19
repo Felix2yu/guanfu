@@ -2,7 +2,8 @@
 //
 // 路由：
 //
-//	GET  /api/v1/health          健康检查
+//	GET  /healthz               健康检查（统一探活入口）
+//	GET  /api/v1/health          健康检查（存量别名）
 //	GET  /api/v1/events          事件列表（date/from/to/source/type/limit/offset）
 //	GET  /api/v1/events/counts   某日各源事件数（date）或范围每日总数（from/to，热力图）
 //	GET  /api/v1/overview        总览聚合（from/to：区间合计 + 逐日收支 + 来源分布）
@@ -67,6 +68,7 @@ func NewServer(st *store.Store, engine *sync.Engine, mgr *settings.Manager, inge
 var sourceNameRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
 
 func (s *Server) routes() {
+	s.mux.HandleFunc("GET /healthz", s.handleHealth)
 	s.mux.HandleFunc("GET /api/v1/health", s.handleHealth)
 	s.mux.HandleFunc("GET /api/v1/events", s.handleEvents)
 	s.mux.HandleFunc("GET /api/v1/events/counts", s.handleCounts)
@@ -97,6 +99,12 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 
 func writeErr(w http.ResponseWriter, code int, msg string) {
 	writeJSON(w, code, map[string]any{"code": code, "message": msg})
+}
+
+// internalErr 记录内部错误原文，对外只回通用文案，避免把 SQL / 路径带给前端。
+func internalErr(w http.ResponseWriter, err error) {
+	log.Printf("[api] internal error: %v", err)
+	writeErr(w, http.StatusInternalServerError, "服务器内部错误，请稍后重试")
 }
 
 func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
@@ -130,7 +138,7 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 	}
 	events, err := s.store.ListEvents(eq)
 	if err != nil {
-		writeErr(w, http.StatusInternalServerError, "查询事件失败: "+err.Error())
+		internalErr(w, err)
 		return
 	}
 	// 本地时刻由服务端按 GUANFU_TZ 现算下发，前端不依赖浏览器时区。
@@ -160,7 +168,7 @@ func (s *Server) handleCounts(w http.ResponseWriter, r *http.Request) {
 		}
 		counts, err := s.store.CountsByRange(from, to)
 		if err != nil {
-			writeErr(w, http.StatusInternalServerError, "查询失败: "+err.Error())
+			internalErr(w, err)
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"code": 0, "data": counts})
@@ -173,7 +181,7 @@ func (s *Server) handleCounts(w http.ResponseWriter, r *http.Request) {
 	}
 	counts, err := s.store.CountByDate(date)
 	if err != nil {
-		writeErr(w, http.StatusInternalServerError, "查询失败: "+err.Error())
+		internalErr(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"code": 0, "data": counts})
@@ -193,7 +201,7 @@ func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
 	}
 	ov, err := s.store.Overview(from, to)
 	if err != nil {
-		writeErr(w, http.StatusInternalServerError, "聚合失败: "+err.Error())
+		internalErr(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"code": 0, "data": ov})
@@ -202,7 +210,7 @@ func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleRange(w http.ResponseWriter, r *http.Request) {
 	min, max, err := s.store.DateRange()
 	if err != nil {
-		writeErr(w, http.StatusInternalServerError, "查询失败: "+err.Error())
+		internalErr(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"code": 0, "data": map[string]string{"min": min, "max": max}})
@@ -225,7 +233,7 @@ type sourceView struct {
 func (s *Server) handleSources(w http.ResponseWriter, r *http.Request) {
 	states, err := s.store.ListSourceStates()
 	if err != nil {
-		writeErr(w, http.StatusInternalServerError, "查询失败: "+err.Error())
+		internalErr(w, err)
 		return
 	}
 	byName := make(map[string]store.SourceState, len(states))

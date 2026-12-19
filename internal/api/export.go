@@ -54,7 +54,7 @@ func (s *Server) handleExport(w http.ResponseWriter, r *http.Request) {
 	// 省略范围时回填实际边界，并顺带拿到精确条数（走 local_date 索引，成本一次 COUNT）。
 	min, max, err := s.store.DateRange()
 	if err != nil {
-		writeErr(w, http.StatusInternalServerError, "查询数据范围失败: "+err.Error())
+		internalErr(w, err)
 		return
 	}
 	effectiveFrom, effectiveTo := from, to
@@ -68,7 +68,7 @@ func (s *Server) handleExport(w http.ResponseWriter, r *http.Request) {
 	if effectiveFrom != "" && effectiveTo != "" {
 		counts, err := s.store.CountsByRange(effectiveFrom, effectiveTo)
 		if err != nil {
-			writeErr(w, http.StatusInternalServerError, "统计导出条数失败: "+err.Error())
+			internalErr(w, err)
 			return
 		}
 		for _, n := range counts {

@@ -14,13 +14,13 @@ import (
 // 手动补录通道（规划 §3.2 P2-9 的 ingest）：无源可归的事件（临时想法、
 // Dawarich 断档时的地点补点）从这里进 events 表；页面顶栏「补一笔」表单也走这里。
 //
-//	POST /api/v1/ingest/event
+//		POST /api/v1/ingest/event
 //
-// - 默认无鉴权，与 /api/v1/import、设置页同级的内网管理面（见 README 安全约定）；
-// - 配了 GUANFU_INGEST_TOKEN 时要求 Bearer——用于经反代把端点暴露给
-//   快捷指令 / curl 等外部自动化的场景（此时页面表单也需带同样的 token）；
-// - source 固定为 "ingest"（伪源：不参与同步调度，只出现在事件里）；
-// - external_id 必填且幂等：同 id 重复提交 = 更新同一条事件（补录的修改就走这条）。
+//	  - 默认无鉴权，与 /api/v1/import、设置页同级的内网管理面（见 README 安全约定）；
+//	  - 配了 GUANFU_INGEST_TOKEN 时要求 Bearer——用于经反代把端点暴露给
+//	    快捷指令 / curl 等外部自动化的场景（此时页面表单也需带同样的 token）；
+//	  - source 固定为 "ingest"（伪源：不参与同步调度，只出现在事件里）；
+//	  - external_id 必填且幂等：同 id 重复提交 = 更新同一条事件（补录的修改就走这条）。
 func (s *Server) handleIngestEvent(w http.ResponseWriter, r *http.Request) {
 	if s.ingestToken != "" {
 		got := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
@@ -42,7 +42,7 @@ func (s *Server) handleIngestEvent(w http.ResponseWriter, r *http.Request) {
 	}
 	changed, err := s.store.UpsertEvent(ev)
 	if err != nil {
-		writeErr(w, http.StatusInternalServerError, "写入失败: "+err.Error())
+		internalErr(w, err)
 		return
 	}
 	ev.FillLocalTime()

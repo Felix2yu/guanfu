@@ -144,7 +144,7 @@ func (s *Server) handleSavePolicy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.settings.SetPolicy(p); err != nil {
-		writeErr(w, http.StatusInternalServerError, "保存失败: "+err.Error())
+		internalErr(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"code": 0, "data": s.settings.Policy()})
