@@ -216,8 +216,5 @@ function parseJson(text: string): { value: unknown; ok: boolean } {
 
 function isAbortError(err: unknown): boolean {
   // AbortSignal.timeout() 在 Chrome/Node 中以 name=TimeoutError 的 DOMException reject。
-  return (
-    err instanceof DOMException &&
-    (err.name === 'AbortError' || err.name === 'TimeoutError')
-  );
+  return err instanceof DOMException && (err.name === 'AbortError' || err.name === 'TimeoutError');
 }
