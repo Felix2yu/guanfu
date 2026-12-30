@@ -256,18 +256,14 @@ web/                Svelte 5 + SvelteKit 3 SPA（当日/日历/时间线 + 设�
 
 ```bash
 # 1) Streamable HTTP：随主服务启动，默认开启。
-#    有状态会话：先 initialize 拿 Mcp-Session-Id，后续请求都要带上它。
-SID=$(curl -sD- -o/dev/null -X POST http://127.0.0.1:8788/mcp \
+#    无状态 + JSON 响应（对齐 .github/docs/mcp-contract.md）：不分配 Mcp-Session-Id，
+#    每个 POST 独立完成，不需要先 initialize 再带会话头。
+curl -s -X POST http://127.0.0.1:8788/mcp \
   -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
-  -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"curl","version":"1"}}}' \
-  | grep -i '^mcp-session-id' | tr -d '\r' | awk '{print $2}')
+  -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"curl","version":"1"}}}'
 
-curl -sX POST http://127.0.0.1:8788/mcp \
-  -H "Mcp-Session-Id: $SID" -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
-  -d '{"jsonrpc":"2.0","method":"notifications/initialized"}'
-
-curl -sX POST http://127.0.0.1:8788/mcp \
-  -H "Mcp-Session-Id: $SID" -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+curl -s -X POST http://127.0.0.1:8788/mcp \
+  -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
   -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":
        {"name":"guanfu_stats","arguments":{"from":"2026-10-01","to":"2026-10-31","group_by":"event_type"}}}'
 
@@ -275,10 +271,14 @@ curl -sX POST http://127.0.0.1:8788/mcp \
 guanfu mcp
 ```
 
+实现用官方 `github.com/modelcontextprotocol/go-sdk`（与 mujian/zhichang 同版本），
+HTTP 与 stdio 共用同一份工具注册表，5 个工具均带 `readOnlyHint` 注解。
+
 配了 `GUANFU_MCP_TOKEN` 时 HTTP 侧要求 `Authorization: Bearer <token>`（定长时间比较，
-缺前缀即拒）。此时会关掉 mcp-go 的 DNS rebinding 保护——否则「反代到 127.0.0.1 监听 +
+缺前缀即拒）。此时会关掉 SDK 的 DNS rebinding 保护——否则「反代到 127.0.0.1 监听 +
 公网 Host」这种正常拓扑会被它 403，而门禁已经由 token 承担。未配 token 时按内网只读放行，
-与既有 `/api/v1/*` 的暴露面同级（观复自身没有任何登录态，见下节安全约定）。
+与既有 `/api/v1/*` 的暴露面同级（观复自身没有任何登录态，见下节安全约定）；对外暴露
+时必须配置 `GUANFU_MCP_TOKEN`。
 
 ## 导出（防锁定）
 

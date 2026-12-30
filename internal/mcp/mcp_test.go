@@ -3,16 +3,17 @@ package mcp
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/Felix2yu/guanfu/internal/model"
 	"github.com/Felix2yu/guanfu/internal/store"
-	"github.com/mark3labs/mcp-go/mcp"
-	"github.com/mark3labs/mcp-go/mcptest"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 func newStore(t *testing.T) *store.Store {
@@ -62,12 +63,9 @@ func seed(t *testing.T, st *store.Store) {
 	})
 }
 
-func call(t *testing.T, c interface {
-	CallTool(context.Context, mcp.CallToolRequest) (*mcp.CallToolResult, error)
-}, name string, args map[string]any) *mcp.CallToolResult {
+func call(t *testing.T, cs *mcp.ClientSession, name string, args map[string]any) *mcp.CallToolResult {
 	t.Helper()
-	req := mcp.CallToolRequest{Params: mcp.CallToolParams{Name: name, Arguments: args}}
-	res, err := c.CallTool(context.Background(), req)
+	res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: name, Arguments: args})
 	if err != nil {
 		t.Fatalf("调用 %s 失败: %v", name, err)
 	}
@@ -85,7 +83,7 @@ func textOf(t *testing.T, res *mcp.CallToolResult) string {
 func rawText(res *mcp.CallToolResult) string {
 	parts := make([]string, 0, len(res.Content))
 	for _, c := range res.Content {
-		if tc, ok := c.(mcp.TextContent); ok {
+		if tc, ok := c.(*mcp.TextContent); ok {
 			parts = append(parts, tc.Text)
 		}
 	}
@@ -104,13 +102,9 @@ func decode(t *testing.T, res *mcp.CallToolResult) map[string]any {
 func TestToolsListed(t *testing.T) {
 	st := newStore(t)
 	seed(t, st)
-	srv, err := mcptest.NewServer(t, Tools(st)...)
-	if err != nil {
-		t.Fatalf("mcptest 启动失败: %v", err)
-	}
-	defer srv.Close()
+	cs := connectWith(t, st)
 
-	tools, err := srv.Client().ListTools(context.Background(), mcp.ListToolsRequest{})
+	tools, err := cs.ListTools(context.Background(), &mcp.ListToolsParams{})
 	if err != nil {
 		t.Fatalf("ListTools 失败: %v", err)
 	}
@@ -118,6 +112,7 @@ func TestToolsListed(t *testing.T) {
 	for _, tl := range tools.Tools {
 		got = append(got, tl.Name)
 	}
+	slices.Sort(got)
 	want := []string{"guanfu_events", "guanfu_range", "guanfu_sources", "guanfu_stats", "guanfu_timeline"}
 	if strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Fatalf("工具清单不符（须全部只读）: got=%v want=%v", got, want)
@@ -126,18 +121,33 @@ func TestToolsListed(t *testing.T) {
 		if !strings.HasPrefix(tl.Name, "guanfu_") {
 			t.Fatalf("工具名缺少 guanfu_ 前缀: %s", tl.Name)
 		}
+		if tl.Annotations == nil || !tl.Annotations.ReadOnlyHint {
+			t.Fatalf("只读工具缺少 readOnlyHint 注解: %s", tl.Name)
+		}
 	}
+}
+
+// connectWith 用官方 SDK 的内存传输连上 server，与 HTTP/stdio 走同一套协议处理。
+func connectWith(t *testing.T, st *store.Store) *mcp.ClientSession {
+	t.Helper()
+	srv := NewServer(st, "test")
+	serverTransport, clientTransport := mcp.NewInMemoryTransports()
+	if _, err := srv.Connect(context.Background(), serverTransport, nil); err != nil {
+		t.Fatalf("server Connect 失败: %v", err)
+	}
+	client := mcp.NewClient(&mcp.Implementation{Name: "guanfu-test", Version: "test"}, nil)
+	cs, err := client.Connect(context.Background(), clientTransport, nil)
+	if err != nil {
+		t.Fatalf("client Connect 失败: %v", err)
+	}
+	t.Cleanup(func() { cs.Close() })
+	return cs
 }
 
 func TestRangeAndTimeline(t *testing.T) {
 	st := newStore(t)
 	seed(t, st)
-	srv, err := mcptest.NewServer(t, Tools(st)...)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer srv.Close()
-	c := srv.Client()
+	c := connectWith(t, st)
 
 	r := decode(t, call(t, c, "guanfu_range", nil))
 	if r["min_date"] != "2026-10-10" || r["max_date"] != "2026-10-11" {
@@ -187,12 +197,7 @@ func TestRangeAndTimeline(t *testing.T) {
 func TestStatsAndEvents(t *testing.T) {
 	st := newStore(t)
 	seed(t, st)
-	srv, err := mcptest.NewServer(t, Tools(st)...)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer srv.Close()
-	c := srv.Client()
+	c := connectWith(t, st)
 
 	s := decode(t, call(t, c, "guanfu_stats", map[string]any{
 		"from": "2026-10-01", "to": "2026-10-31", "group_by": "event_type",
@@ -253,13 +258,9 @@ func TestSourcesHealth(t *testing.T) {
 	if err := st.SaveSourceState("dawarich", true, 1800, "", 0, "缺少 DAWARICH_API_KEY", 0); err != nil {
 		t.Fatal(err)
 	}
-	srv, err := mcptest.NewServer(t, Tools(st)...)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer srv.Close()
+	c := connectWith(t, st)
 
-	out := decode(t, call(t, srv.Client(), "guanfu_sources", nil))
+	out := decode(t, call(t, c, "guanfu_sources", nil))
 	list := out["sources"].([]any)
 	if len(list) != 2 {
 		t.Fatalf("期望 2 个源: %v", list)
@@ -284,12 +285,7 @@ func TestSourcesHealth(t *testing.T) {
 func TestStrictDateValidation(t *testing.T) {
 	st := newStore(t)
 	seed(t, st)
-	srv, err := mcptest.NewServer(t, Tools(st)...)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer srv.Close()
-	c := srv.Client()
+	c := connectWith(t, st)
 
 	// 源侧时间格式五花八门，MCP 入口只认 YYYY-MM-DD，其余一律 isError 并给可照抄的示例。
 	for _, bad := range []string{"2026-10-1", "2026/10/10", "1760000000", "2026-13-40"} {
@@ -308,7 +304,7 @@ func TestStrictDateValidation(t *testing.T) {
 	if !res.IsError || !strings.Contains(rawText(res), "event_type") {
 		t.Fatalf("非法维度应报错并列出可选值: %s", rawText(res))
 	}
-	// 缺必填参数。
+	// 缺必填参数：由 SDK 在进入 handler 前按 schema 拒绝，同样以工具级 isError 返回。
 	if r := call(t, c, "guanfu_stats", map[string]any{"from": "2026-10-01"}); !r.IsError {
 		t.Fatal("缺 to 应报错")
 	}
@@ -316,13 +312,9 @@ func TestStrictDateValidation(t *testing.T) {
 
 func TestEmptyStoreStillAnswers(t *testing.T) {
 	st := newStore(t)
-	srv, err := mcptest.NewServer(t, Tools(st)...)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer srv.Close()
+	c := connectWith(t, st)
 
-	r := decode(t, call(t, srv.Client(), "guanfu_range", nil))
+	r := decode(t, call(t, c, "guanfu_range", nil))
 	if r["total_count"].(float64) != 0 || r["note"] == nil {
 		t.Fatalf("空库应给出下一步提示: %v", r)
 	}
@@ -336,11 +328,8 @@ func TestHTTPHandlerTokenGate(t *testing.T) {
 	ts := httptest.NewServer(HTTPHandler(srv, "s3cret"))
 	defer ts.Close()
 
-	initBody := func() *strings.Reader {
-		return strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"t","version":"1"}}}`)
-	}
-	post := func(auth string) int {
-		req, err := http.NewRequest(http.MethodPost, ts.URL+"/mcp", initBody())
+	post := func(auth, body string) (*http.Response, string) {
+		req, err := http.NewRequest(http.MethodPost, ts.URL+"/mcp", strings.NewReader(body))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -354,20 +343,42 @@ func TestHTTPHandlerTokenGate(t *testing.T) {
 			t.Fatalf("请求失败: %v", err)
 		}
 		defer resp.Body.Close()
-		return resp.StatusCode
+		b, _ := io.ReadAll(resp.Body)
+		return resp, string(b)
+	}
+	initBody := `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"curl","version":"1"}}}`
+
+	if resp, _ := post("", initBody); resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("无凭据应为 401，实际 %d", resp.StatusCode)
+	}
+	if resp, _ := post("Bearer nope", initBody); resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("错 token 应为 401，实际 %d", resp.StatusCode)
+	}
+	if resp, _ := post("s3cret", initBody); resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("裸 token（缺 Bearer 前缀）应为 401，实际 %d", resp.StatusCode)
 	}
 
-	if code := post(""); code != http.StatusUnauthorized {
-		t.Fatalf("无凭据应为 401，实际 %d", code)
+	// 正确 token：无状态模式下不带 Mcp-Session-Id，initialize 与 tools/list 都应直接成功。
+	resp, body := post("Bearer s3cret", initBody)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("正确 token 的 initialize 应为 200，实际 %d: %s", resp.StatusCode, body)
 	}
-	if code := post("Bearer nope"); code != http.StatusUnauthorized {
-		t.Fatalf("错 token 应为 401，实际 %d", code)
+	if sid := resp.Header.Get("Mcp-Session-Id"); sid != "" {
+		t.Fatalf("无状态模式不应下发 Mcp-Session-Id，实际 %q", sid)
 	}
-	if code := post("s3cret"); code != http.StatusUnauthorized {
-		t.Fatalf("裸 token（缺 Bearer 前缀）应为 401，实际 %d", code)
+	if ct := resp.Header.Get("Content-Type"); !strings.Contains(ct, "application/json") {
+		t.Fatalf("JSONResponse 模式应回 application/json，实际 %q", ct)
 	}
-	if code := post("Bearer s3cret"); code == http.StatusUnauthorized {
-		t.Fatal("正确 token 不应被拒")
+	_, listBody := post("Bearer s3cret",
+		`{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}`)
+	if !strings.Contains(listBody, "guanfu_range") {
+		t.Fatalf("tools/list 未返回工具清单: %s", listBody)
+	}
+	// 无状态模式下 tools/call 同样无需先 initialize、无需会话头（README 的 curl 示例）。
+	resp, callBody := post("Bearer s3cret",
+		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"guanfu_stats","arguments":{"from":"2026-10-01","to":"2026-10-31","group_by":"event_type"}}}`)
+	if resp.StatusCode != http.StatusOK || !strings.Contains(callBody, "rows") {
+		t.Fatalf("无状态 tools/call 应直接成功: status=%d body=%s", resp.StatusCode, callBody)
 	}
 }
 
@@ -380,7 +391,7 @@ func TestHTTPHandlerNoTokenOpen(t *testing.T) {
 	defer ts.Close()
 
 	resp, err := ts.Client().Post(ts.URL+"/mcp", "application/json",
-		strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"t","version":"1"}}}`))
+		strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"1"}}}`))
 	if err != nil {
 		t.Fatal(err)
 	}

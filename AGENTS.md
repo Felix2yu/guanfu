@@ -35,6 +35,8 @@ make build / dev / test / lint / lint-strict / fmt / docker / clean
 - 鉴权：页面与读接口在本机默认开放；`POST /api/v1/ingest/event` 配了 `GUANFU_INGEST_TOKEN` 才认 Bearer
 - 配置优先级 `flag > env > 配置 > 默认`；凭据只走环境变量，不落文件；环境变量前缀 `GUANFU_`
 - 内嵌 SQLite 的 `backup` 子命令按 `.github/docs/backup.md` 实现
+- 内置只读 MCP（HTTP `/mcp` 与 `guanfu mcp` stdio）按 `.github/docs/mcp-contract.md`：
+  官方 go-sdk、无状态 Streamable HTTP、工具带 `readOnlyHint` 注解
 
 ## 改动后自查
 
