@@ -1,2 +1,6 @@
 allowBuilds:
   esbuild: true
+
+# 修复 Dependabot 告警：minimatch <11.0.25（medium，经 eslint 引入）
+overrides:
+  minimatch@>=7.0.0 <11.0.25: ^11.0.25
