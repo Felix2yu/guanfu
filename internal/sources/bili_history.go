@@ -154,18 +154,18 @@ func (b *BiliHistorySource) fetchPage(ctx context.Context, start, end time.Time,
 	}
 	req.Header.Set("Accept", "application/json")
 
-	client := &http.Client{Timeout: 25 * time.Second}
+	client := sourceHTTPClient
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("请求 bili-history 失败: %w", err)
 	}
 	defer resp.Body.Close()
-	body, _ := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
 	if resp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<10))
 		return nil, fmt.Errorf("bili-history 返回 HTTP %d: %s", resp.StatusCode, truncate(string(body), 200))
 	}
 	var lr biliListResp
-	if err := json.Unmarshal(body, &lr); err != nil {
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 8<<20)).Decode(&lr); err != nil {
 		return nil, fmt.Errorf("解析 bili-history 响应失败: %w", err)
 	}
 	return lr.Data.Records, nil

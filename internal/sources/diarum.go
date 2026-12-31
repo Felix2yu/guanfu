@@ -359,7 +359,7 @@ func (d *DiarumSource) doGet(ctx context.Context, reqURL string) ([]byte, int, e
 	}
 	req.Header.Set("Accept", "application/json")
 
-	client := &http.Client{Timeout: 20 * time.Second}
+	client := sourceHTTPClient
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, 0, fmt.Errorf("请求 diarum 失败: %w", err)
@@ -401,20 +401,20 @@ func (d *DiarumSource) login(ctx context.Context, user, pass string) (string, ti
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json")
 
-	client := &http.Client{Timeout: 20 * time.Second}
+	client := sourceHTTPClient
 	resp, err := client.Do(req)
 	if err != nil {
 		return "", time.Time{}, fmt.Errorf("diarum 登录失败: %w", err)
 	}
 	defer resp.Body.Close()
-	body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if resp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<10))
 		return "", time.Time{}, fmt.Errorf("diarum 登录返回 HTTP %d: %s", resp.StatusCode, truncate(string(body), 200))
 	}
 	var lr struct {
 		Token string `json:"token"`
 	}
-	if err := json.Unmarshal(body, &lr); err != nil || lr.Token == "" {
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&lr); err != nil || lr.Token == "" {
 		return "", time.Time{}, fmt.Errorf("diarum 登录响应无 token")
 	}
 	// 解析 JWT exp（不验签，token 刚从服务端 HTTPS 取得）。

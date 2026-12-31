@@ -261,17 +261,17 @@ func (q *QingyeSource) getJSON(ctx context.Context, path string, dst any) error 
 		return err
 	}
 	req.Header.Set("Accept", "application/json")
-	client := &http.Client{Timeout: 30 * time.Second}
+	client := sourceHTTPClient
 	resp, err := client.Do(req)
 	if err != nil {
 		return fmt.Errorf("请求 qingye 失败: %w", err)
 	}
 	defer resp.Body.Close()
-	body, _ := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
 	if resp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<10))
 		return fmt.Errorf("qingye %s 返回 HTTP %d: %s", path, resp.StatusCode, truncate(string(body), 200))
 	}
-	if err := json.Unmarshal(body, dst); err != nil {
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 16<<20)).Decode(dst); err != nil {
 		return fmt.Errorf("解析 qingye %s 响应失败: %w", path, err)
 	}
 	var code int
@@ -282,7 +282,7 @@ func (q *QingyeSource) getJSON(ctx context.Context, path string, dst any) error 
 		code = t.Code
 	}
 	if code != 0 {
-		return fmt.Errorf("qingye %s 业务码非 0: %s", path, truncate(string(body), 200))
+		return fmt.Errorf("qingye %s 业务码非 0: %d", path, code)
 	}
 	return nil
 }

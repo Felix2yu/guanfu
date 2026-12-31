@@ -178,18 +178,18 @@ func (z *ZhichangSource) fetchDaily(ctx context.Context, metrics []string, from,
 	}
 	req.Header.Set("Accept", "application/json")
 
-	client := &http.Client{Timeout: 30 * time.Second}
+	client := sourceHTTPClient
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("请求 zhichang 失败: %w", err)
 	}
 	defer resp.Body.Close()
-	body, _ := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
 	if resp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<10))
 		return nil, fmt.Errorf("zhichang 返回 HTTP %d: %s", resp.StatusCode, truncate(string(body), 200))
 	}
 	var dr zhichangDailyResp
-	if err := json.Unmarshal(body, &dr); err != nil {
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 8<<20)).Decode(&dr); err != nil {
 		return nil, fmt.Errorf("解析 zhichang 响应失败: %w", err)
 	}
 	return dr.Series, nil
@@ -208,7 +208,7 @@ func (z *ZhichangSource) units(ctx context.Context, metrics []string) map[string
 		return nil
 	}
 	req.Header.Set("Accept", "application/json")
-	client := &http.Client{Timeout: 10 * time.Second}
+	client := sourceHTTPClient
 	resp, err := client.Do(req)
 	if err != nil || resp.StatusCode != http.StatusOK {
 		if resp != nil {
@@ -217,7 +217,6 @@ func (z *ZhichangSource) units(ctx context.Context, metrics []string) map[string
 		return nil
 	}
 	defer resp.Body.Close()
-	body, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
 	var mr struct {
 		Metrics []struct {
 			Metric        string `json:"metric"`
@@ -225,7 +224,7 @@ func (z *ZhichangSource) units(ctx context.Context, metrics []string) map[string
 			PreferredUnit string `json:"preferred_unit"`
 		} `json:"metrics"`
 	}
-	if err := json.Unmarshal(body, &mr); err != nil {
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(&mr); err != nil {
 		return nil
 	}
 	cache := make(map[string]zhichangMeta, len(mr.Metrics))

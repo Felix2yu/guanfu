@@ -165,18 +165,18 @@ func (d *DawarichSource) fetchVisits(ctx context.Context, start, end time.Time, 
 	}
 	req.Header.Set("Accept", "application/json")
 
-	client := &http.Client{Timeout: 25 * time.Second}
+	client := sourceHTTPClient
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("请求 dawarich 失败: %w", err)
 	}
 	defer resp.Body.Close()
-	body, _ := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
 	if resp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<10))
 		return nil, fmt.Errorf("dawarich 返回 HTTP %d: %s", resp.StatusCode, truncate(string(body), 200))
 	}
 	var visits []dawarichVisit
-	if err := json.Unmarshal(body, &visits); err != nil {
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 8<<20)).Decode(&visits); err != nil {
 		return nil, fmt.Errorf("解析 dawarich 响应失败: %w", err)
 	}
 	return visits, nil

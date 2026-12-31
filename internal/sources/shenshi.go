@@ -217,20 +217,20 @@ func (s *ShenshiSource) get(ctx context.Context, reqURL string, dst any) error {
 	if err := s.cfg.ApplyAuth(req); err != nil {
 		return err
 	}
-	client := &http.Client{Timeout: 30 * time.Second}
+	client := sourceHTTPClient
 	resp, err := client.Do(req)
 	if err != nil {
 		return fmt.Errorf("请求 shenshi 失败: %w", err)
 	}
 	defer resp.Body.Close()
-	body, _ := io.ReadAll(io.LimitReader(resp.Body, 32<<20))
 	if resp.StatusCode == http.StatusUnauthorized {
 		return fmt.Errorf("shenshi 鉴权失败（HTTP 401）：SHENSHI_TOKEN 与服务端不一致")
 	}
 	if resp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<10))
 		return fmt.Errorf("shenshi 返回 HTTP %d: %s", resp.StatusCode, truncate(string(body), 200))
 	}
-	if err := json.Unmarshal(body, dst); err != nil {
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 32<<20)).Decode(dst); err != nil {
 		return fmt.Errorf("解析 shenshi 响应失败: %w", err)
 	}
 	return nil

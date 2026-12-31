@@ -158,18 +158,18 @@ func (h *HuozhiSource) fetchPage(ctx context.Context, start, end time.Time, page
 	}
 	req.Header.Set("Accept", "application/json")
 
-	client := &http.Client{Timeout: 20 * time.Second}
+	client := sourceHTTPClient
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, 0, 0, fmt.Errorf("请求 huozhi 失败: %w", err)
 	}
 	defer resp.Body.Close()
-	body, _ := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
 	if resp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<10))
 		return nil, 0, 0, fmt.Errorf("huozhi 返回 HTTP %d: %s", resp.StatusCode, truncate(string(body), 200))
 	}
 	var pr huozhiPagedResp
-	if err := json.Unmarshal(body, &pr); err != nil {
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 8<<20)).Decode(&pr); err != nil {
 		return nil, 0, 0, fmt.Errorf("解析 huozhi 响应失败: %w", err)
 	}
 	if pr.Code != 0 {

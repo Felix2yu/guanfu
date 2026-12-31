@@ -202,20 +202,20 @@ func (q *QiansiSource) get(ctx context.Context, reqURL string, dst any) error {
 	if err := q.cfg.ApplyAuth(req); err != nil {
 		return err
 	}
-	client := &http.Client{Timeout: 30 * time.Second}
+	client := sourceHTTPClient
 	resp, err := client.Do(req)
 	if err != nil {
 		return fmt.Errorf("请求 qiansi 失败: %w", err)
 	}
 	defer resp.Body.Close()
-	body, _ := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
 	if resp.StatusCode == http.StatusUnauthorized {
 		return fmt.Errorf("qiansi 鉴权失败（HTTP 401）：QIANSI_TOKEN 与服务端不一致")
 	}
 	if resp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<10))
 		return fmt.Errorf("qiansi 返回 HTTP %d: %s", resp.StatusCode, truncate(string(body), 200))
 	}
-	if err := json.Unmarshal(body, dst); err != nil {
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 16<<20)).Decode(dst); err != nil {
 		return fmt.Errorf("解析 qiansi 响应失败: %w", err)
 	}
 	return nil

@@ -136,19 +136,19 @@ func (l *LiuxiaSource) fetch(ctx context.Context, start, end string) ([]liuxiaRe
 		return nil, err
 	}
 	req.Header.Set("Accept", "application/json")
-	client := &http.Client{Timeout: 30 * time.Second}
+	client := sourceHTTPClient
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("请求 liuxia 失败: %w", err)
 	}
 	defer resp.Body.Close()
-	body, _ := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
 	if resp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<10))
 		return nil, fmt.Errorf("liuxia 返回 HTTP %d: %s", resp.StatusCode, truncate(string(body), 200))
 	}
-	// 无记录时上游输出字面量 null，json.Unmarshal 到 slice 会保持 nil，不报错。
+	// 无记录时上游输出字面量 null，解码到 slice 会保持 nil，不报错。
 	var recs []liuxiaRecord
-	if err := json.Unmarshal(body, &recs); err != nil {
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 16<<20)).Decode(&recs); err != nil {
 		return nil, fmt.Errorf("解析 liuxia 响应失败: %w", err)
 	}
 	return recs, nil

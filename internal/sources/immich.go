@@ -237,18 +237,18 @@ func (s *ImmichSource) searchPage(ctx context.Context, dayStart, dayEnd time.Tim
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json")
 
-	client := &http.Client{Timeout: 30 * time.Second}
+	client := sourceHTTPClient
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("请求 immich 失败: %w", err)
 	}
 	defer resp.Body.Close()
-	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 32<<20))
 	if resp.StatusCode != http.StatusOK {
+		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<10))
 		return nil, fmt.Errorf("immich 返回 HTTP %d: %s", resp.StatusCode, truncate(string(raw), 200))
 	}
 	var sr immichSearchResp
-	if err := json.Unmarshal(raw, &sr); err != nil {
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 32<<20)).Decode(&sr); err != nil {
 		return nil, fmt.Errorf("解析 immich 响应失败: %w", err)
 	}
 	return &sr, nil

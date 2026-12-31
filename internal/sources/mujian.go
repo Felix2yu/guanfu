@@ -188,18 +188,18 @@ func (m *MujianSource) fetchRecords(ctx context.Context, day string) ([]mujianRe
 	}
 	req.Header.Set("Accept", "application/json")
 
-	client := &http.Client{Timeout: 20 * time.Second}
+	client := sourceHTTPClient
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("请求 mujian 失败: %w", err)
 	}
 	defer resp.Body.Close()
-	body, _ := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
 	if resp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<10))
 		return nil, fmt.Errorf("mujian 返回 HTTP %d: %s", resp.StatusCode, truncate(string(body), 200))
 	}
 	var lr mujianListResp
-	if err := json.Unmarshal(body, &lr); err != nil {
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 16<<20)).Decode(&lr); err != nil {
 		return nil, fmt.Errorf("解析 mujian 响应失败: %w", err)
 	}
 	return lr.Records, nil
@@ -216,18 +216,17 @@ func (m *MujianSource) fetchPhotos(ctx context.Context, recordID string) ([]muji
 	}
 	req.Header.Set("Accept", "application/json")
 
-	client := &http.Client{Timeout: 15 * time.Second}
+	client := sourceHTTPClient
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("请求 mujian 票根失败: %w", err)
 	}
 	defer resp.Body.Close()
-	body, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("mujian 票根 HTTP %d", resp.StatusCode)
 	}
 	var pr mujianPhotosResp
-	if err := json.Unmarshal(body, &pr); err != nil {
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(&pr); err != nil {
 		return nil, fmt.Errorf("解析 mujian 票根失败: %w", err)
 	}
 	// 按 sort 升序（相册展示顺序与 mujian 前端一致）。
