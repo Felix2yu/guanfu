@@ -186,11 +186,11 @@ func (e *Engine) isEnabled(name string) bool {
 type TriggerResult int
 
 const (
-	TriggerQueued    TriggerResult = iota // 已排进触发队列
-	TriggerUnknown                        // 注册表里没有这个源
-	TriggerDisabled                       // 有这个名字，但当前不参与调度
-	TriggerBusy                           // 队列已满，本次请求被丢弃
-	TriggerNotStarted                     // 引擎没 Start 过（GUANFU_SYNC_ENABLED=0），触发队列没有消费者
+	TriggerQueued     TriggerResult = iota // 已排进触发队列
+	TriggerUnknown                         // 注册表里没有这个源
+	TriggerDisabled                        // 有这个名字，但当前不参与调度
+	TriggerBusy                            // 队列已满，本次请求被丢弃
+	TriggerNotStarted                      // 引擎没 Start 过（GUANFU_SYNC_ENABLED=0），触发队列没有消费者
 )
 
 // Trigger 请求手动同步某源（"*" 表示全部启用源）。非阻塞。
@@ -270,7 +270,7 @@ func (e *Engine) runManual(ctx context.Context) {
 					e.markSyncing(a.Name(), false)
 					continue
 				}
-				e.syncOnce(ctx, a)
+				e.syncOnce(ctx, a, "manual")
 			}
 		}
 	}
@@ -312,12 +312,12 @@ func (e *Engine) runSource(ctx context.Context, a Adapter, syncNow bool) {
 	if interval <= 0 {
 		// 无周期：仅在启动时跑一轮，之后只响应手动触发。
 		if syncNow {
-			e.syncOnce(ctx, a)
+			e.syncOnce(ctx, a, "schedule")
 		}
 		return
 	}
 	if syncNow {
-		e.syncOnce(ctx, a)
+		e.syncOnce(ctx, a, "schedule")
 	}
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
@@ -326,18 +326,21 @@ func (e *Engine) runSource(ctx context.Context, a Adapter, syncNow bool) {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			e.syncOnce(ctx, a)
+			e.syncOnce(ctx, a, "schedule")
 		}
 	}
 }
 
-// syncOnce 执行一轮同步并落库状态。失败不 panic，只记录。
-func (e *Engine) syncOnce(ctx context.Context, a Adapter) {
+// syncOnce 执行一轮同步并落库状态，同时追加一条同步历史。失败不 panic，只记录。
+// trigger 标记触发来源：schedule（定时/启动轮）或 manual（手动触发）。
+func (e *Engine) syncOnce(ctx context.Context, a Adapter, trigger string) {
 	e.markSyncing(a.Name(), true)
 	defer e.markSyncing(a.Name(), false)
+	startedAt := time.Now().Unix()
 	cursor, err := e.store.GetSourceCursor(a.Name())
 	if err != nil {
 		e.recordError(a.Name(), err)
+		_ = e.store.RecordSyncRun(a.Name(), startedAt, time.Now().Unix(), "error", 0, err.Error(), trigger)
 		return
 	}
 	count := 0
@@ -353,9 +356,10 @@ func (e *Engine) syncOnce(ctx context.Context, a Adapter) {
 	})
 	if err != nil {
 		if ctx.Err() != nil {
-			return // 优雅停机中，不写错误状态
+			return // 优雅停机中，不写错误状态，也不留一条半截的历史
 		}
 		e.recordError(a.Name(), err)
+		_ = e.store.RecordSyncRun(a.Name(), startedAt, time.Now().Unix(), "error", count, err.Error(), trigger)
 		return
 	}
 	if newCursor == "" {
@@ -365,6 +369,7 @@ func (e *Engine) syncOnce(ctx context.Context, a Adapter) {
 	// last_count 存真实变更数（新增+内容有变化），不是适配器返回的处理总数——
 	// 重复拉同一批数据时它为 0，前端「新增 N 条」才不会虚报。
 	_ = e.store.SaveSourceState(a.Name(), e.isEnabled(a.Name()), intervalSecs, newCursor, time.Now().Unix(), "", count)
+	_ = e.store.RecordSyncRun(a.Name(), startedAt, time.Now().Unix(), "ok", count, "", trigger)
 }
 
 func (e *Engine) recordError(name string, err error) {

@@ -81,6 +81,18 @@ func (s *Store) migrate() error {
 			last_count     INTEGER NOT NULL DEFAULT 0,
 			updated_at     INTEGER NOT NULL DEFAULT 0
 		)`,
+		`CREATE TABLE IF NOT EXISTS sync_history (
+			id          INTEGER PRIMARY KEY AUTOINCREMENT,
+			source      TEXT    NOT NULL,
+			started_at  INTEGER NOT NULL,
+			finished_at INTEGER NOT NULL DEFAULT 0,
+			status      TEXT    NOT NULL DEFAULT 'ok',
+			count       INTEGER NOT NULL DEFAULT 0,
+			error       TEXT    NOT NULL DEFAULT '',
+			trigger     TEXT    NOT NULL DEFAULT 'schedule'
+		)`,
+		`CREATE INDEX IF NOT EXISTS idx_sync_history_source_time
+			ON sync_history(source, started_at DESC)`,
 		// 页面配置。行的存在与否本身就是语义：有行 = 该端点由页面接管
 		// （整块覆盖环境变量，空值就是真的清空，不回退）；无行 = 完全读 env。
 		// secret 存的是 secret.Box 密封后的密文，不是明文。

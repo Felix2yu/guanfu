@@ -20,6 +20,7 @@
 //	POST /api/v1/ingest/event    手动补录（Bearer GUANFU_INGEST_TOKEN；未配置=关闭）
 //	POST /api/v1/sync/{source}   手动同步（{source}=all 表示全部启用源；
 //	                              未知源名 400，未启用/没配端点/引擎未启动/队列满 409）
+//	GET  /api/v1/sync-history    逐次同步历史（?source= 过滤、?limit= 默认 50 上限 200）
 //	GET  /api/v1/media/...       媒体代理（见 media.go）
 package api
 
@@ -75,6 +76,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /api/v1/overview", s.handleOverview)
 	s.mux.HandleFunc("GET /api/v1/range", s.handleRange)
 	s.mux.HandleFunc("GET /api/v1/sources", s.handleSources)
+	s.mux.HandleFunc("GET /api/v1/sync-history", s.handleSyncHistory)
 	s.mux.HandleFunc("GET /api/v1/settings", s.handleSettings)
 	s.mux.HandleFunc("PUT /api/v1/settings/endpoints/{name}", s.handleSaveEndpoint)
 	s.mux.HandleFunc("DELETE /api/v1/settings/endpoints/{name}", s.handleResetEndpoint)
@@ -333,4 +335,29 @@ func (s *Server) handleSync(w http.ResponseWriter, r *http.Request) {
 	case sync.TriggerNotStarted:
 		writeErr(w, http.StatusConflict, "同步引擎未启动（GUANFU_SYNC_ENABLED=0），手动同步不可用")
 	}
+}
+
+// handleSyncHistory 逐次同步历史：?source= 可选过滤单源，?limit= 默认 50、上限 200。
+func (s *Server) handleSyncHistory(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	source := q.Get("source")
+	if source != "" && !sourceNameRe.MatchString(source) {
+		writeErr(w, http.StatusBadRequest, "非法 source 名")
+		return
+	}
+	limit := 50
+	if raw := q.Get("limit"); raw != "" {
+		n, err := strconv.Atoi(raw)
+		if err != nil || n <= 0 {
+			writeErr(w, http.StatusBadRequest, "limit 需为正整数")
+			return
+		}
+		limit = n
+	}
+	runs, err := s.store.ListSyncRuns(source, limit)
+	if err != nil {
+		internalErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"code": 0, "data": runs})
 }
